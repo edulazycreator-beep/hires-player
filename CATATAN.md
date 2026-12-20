@@ -22,3 +22,4 @@
 - Revisi UI macet (161 tool call) → file repo dibaca berulang kali → baca tiap file SEKALI pada rentang yang perlu (github_grep dulu), lalu edit dalam satu commit.
 - `github_grep` tanpa `regex=true` mencocokkan teks literal sehingga pola `a|b` tidak ketemu → pakai satu kata kunci atau set `regex: true`.
 - `contentPadding` identik di dua LazyColumn tidak bisa dijadikan `old_text` unik → sertakan parameter fungsi di atasnya sebagai konteks.
+- Run #47 macet di step `android-actions/setup-android@v3` (unduh cmdline-tools) → job kena `timeout-minutes: 40` → picu run baru dengan commit docs kecil; bila terulang, hapus step `setup-android` karena runner `ubuntu-latest` sudah punya SDK Android.
