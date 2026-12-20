@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 
 @Composable
 fun HiTheme(content: @Composable () -> Unit) {
+    ProvideMotionPreferences {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = HiColors.Primary,
