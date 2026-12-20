@@ -48,9 +48,16 @@ import com.edulazy.hiresplayer.data.LibraryRepository
 import com.edulazy.hiresplayer.playback.PlayerController
 import com.edulazy.hiresplayer.playback.PlayerEvents
 import com.edulazy.hiresplayer.ui.components.MiniPlayer
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
+import com.edulazy.hiresplayer.ui.theme.GlowHalo
 import com.edulazy.hiresplayer.ui.theme.HiColors
 import com.edulazy.hiresplayer.ui.theme.HiDims
+import com.edulazy.hiresplayer.ui.theme.HiGradients
+import com.edulazy.hiresplayer.ui.theme.HiMotion
 import com.edulazy.hiresplayer.ui.theme.HiType
+import com.edulazy.hiresplayer.ui.theme.motionMs
 import kotlinx.coroutines.launch
 
 @Composable
@@ -134,7 +141,15 @@ fun HomeScreen() {
     Box(modifier = Modifier.fillMaxSize().background(HiColors.Background)) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
+                Crossfade(
+                    targetState = tab,
+                    animationSpec = tween(
+                        durationMillis = motionMs(HiMotion.Normal),
+                        easing = HiMotion.EaseOut
+                    ),
+                    label = "tabContent"
+                ) { currentTab ->
+                when (currentTab) {
                     0 -> LibraryScreen(
                         tracks = filtered,
                         query = query,
@@ -160,6 +175,7 @@ fun HomeScreen() {
                     )
 
                     else -> EqScreen(onBack = { tab = 0 })
+                }
                 }
             }
 
@@ -226,7 +242,7 @@ fun HomeScreen() {
 @Composable
 private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().background(HiColors.Surface)) {
-        HorizontalDivider(color = HiColors.Line)
+        HorizontalDivider(thickness = 1.dp, color = HiColors.Accent.copy(alpha = 0.30f))
         Row(modifier = Modifier.fillMaxWidth()) {
             TabItem(
                 label = "Pustaka",
@@ -262,16 +278,41 @@ private fun RowScope.TabItem(
         modifier = Modifier
             .weight(1f)
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(24.dp)
-        )
+        if (selected) {
+            GlowHalo(
+                color = HiColors.AccentMid,
+                modifier = Modifier.size(44.dp),
+                alpha = 0.55f,
+                pulse = true
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HiGradients.Accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = HiColors.OnPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(24.dp)
+            )
+        }
         Text(
             text = label,
             style = HiType.Small,
