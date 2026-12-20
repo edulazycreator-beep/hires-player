@@ -252,6 +252,33 @@ fun EqScreen(onBack: () -> Unit) {
     }
 }
 
+/**
+ * Slider dengan state lokal yang selalu disinkronkan dari sumber sebenarnya
+ * (EqState), sehingga tidak basi (stale) saat EQ di-reset atau preset dimuat.
+ */
+@Composable
+private fun BandSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    colors: SliderColors,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var sliderValue by remember(valueRange) { mutableStateOf(value.coerceIn(valueRange)) }
+    LaunchedEffect(value) { sliderValue = value.coerceIn(valueRange) }
+    Slider(
+        value = sliderValue,
+        onValueChange = { v ->
+            sliderValue = v
+            onValueChange(v)
+        },
+        valueRange = valueRange,
+        steps = 0,
+        colors = colors,
+        modifier = modifier
+    )
+}
+
 @Composable
 private fun Chip(label: String, onClick: () -> Unit) {
     Box(
