@@ -92,12 +92,13 @@ fun NowPlayingScreen(
 ) {
     var showTimerMenu by remember { mutableStateOf(false) }
     val reduceMotion = LocalReduceMotion.current
+    val enterDurationMs = motionMs(HiMotion.Normal)
     val enterProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!reduceMotion) {
             enterProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(motionMs(HiMotion.Normal), easing = HiMotion.EaseOut)
+                animationSpec = tween(enterDurationMs, easing = HiMotion.EaseOut)
             )
         }
     }
