@@ -12,4 +12,19 @@ object HiDims {
     val FieldRadius = 12.dp
     val Artwork = 240.dp
     val PlayButton = 64.dp
+
+    // Skala kecil untuk daftar/baris (pustaka & antrean).
+    val Hair = 2.dp
+    val XSmall = 4.dp
+    val SmallGap = 6.dp
+    val MediumGap = 10.dp
+    val Gutter = 16.dp
+    val RowMin = 64.dp
+    val ThumbSm = 44.dp
+    val IndexCol = 28.dp
+    val IconXs = 16.dp
+    val IconSm = 22.dp
+    val IconMd = 24.dp
+    val CornerSm = 6.dp
+    val StrokeThin = 1.dp
 }
