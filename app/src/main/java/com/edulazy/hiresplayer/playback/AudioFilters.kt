@@ -144,7 +144,7 @@ class HiResEqProcessor : BaseAudioProcessor() {
         val frames = remaining / (4 * ch)
         for (f in 0 until frames) {
             for (c in 0 until ch) {
-                var x = inputBuffer.float * preampLin
+                var x = inputBuffer.getFloat() * preampLin
                 val chState = st[c]
                 for (b in 0 until BANDS) {
                     if (!bandActive[b]) continue
@@ -171,7 +171,7 @@ class HiResEqProcessor : BaseAudioProcessor() {
         val frames = remaining / (2 * ch)
         for (f in 0 until frames) {
             for (c in 0 until ch) {
-                var x = inputBuffer.short / 32768f * preampLin
+                var x = inputBuffer.getShort() / 32768f * preampLin
                 val chState = st[c]
                 for (b in 0 until BANDS) {
                     if (!bandActive[b]) continue
