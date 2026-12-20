@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -118,8 +119,8 @@ fun EqScreen(onBack: () -> Unit) {
     }
 
     val sliderColors = SliderDefaults.colors(
-        thumbColor = HiColors.Accent,
-        activeTrackColor = HiColors.Primary,
+        thumbColor = Color.White,
+        activeTrackColor = HiColors.Accent,
         inactiveTrackColor = HiColors.Line,
         activeTickColor = HiColors.OnPrimary,
         inactiveTickColor = HiColors.Line
@@ -266,17 +267,25 @@ private fun BandSlider(
 ) {
     var sliderValue by remember(valueRange) { mutableStateOf(value.coerceIn(valueRange)) }
     LaunchedEffect(value) { sliderValue = value.coerceIn(valueRange) }
-    Slider(
-        value = sliderValue,
-        onValueChange = { v ->
-            sliderValue = v
-            onValueChange(v)
-        },
-        valueRange = valueRange,
-        steps = 0,
-        colors = colors,
-        modifier = modifier
-    )
+    Box(
+        modifier = modifier.background(
+            color = HiColors.Accent.copy(alpha = 0.08f),
+            shape = RoundedCornerShape(50)
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Slider(
+            value = sliderValue,
+            onValueChange = { v ->
+                sliderValue = v
+                onValueChange(v)
+            },
+            valueRange = valueRange,
+            steps = 0,
+            colors = colors,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 @Composable
