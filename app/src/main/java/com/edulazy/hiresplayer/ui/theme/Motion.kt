@@ -1,6 +1,8 @@
 package com.edulazy.hiresplayer.ui.theme
 
+import android.content.Context
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,19 +12,22 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
 /**
- * Token motion terpusat. Semua animasi aplikasi memakai durasi & easing di sini
- * agar terasa seragam. Bila pengguna memilih "kurangi animasi" (pengaturan
- * Animator duration scale = 0 di Android), durasi otomatis dipendekkan.
+ * Token motion terpusat: durasi & easing seragam untuk seluruh aplikasi.
+ * Saat "kurangi animasi" aktif (Animator duration scale = 0 di Android),
+ * semua animasi dipendekkan/dimatikan.
  */
 object HiMotion {
     const val Fast = 160
@@ -31,53 +36,37 @@ object HiMotion {
     const val Stagger = 45
     const val MaxStaggerIndex = 8
 
+    /** Derajat per detik untuk rotasi artwork Now Playing. */
+    const val ArtworkDegreesPerSecond = 10f
+
     val EaseOut: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val EaseInOut: Easing = FastOutSlowInEasing
     val Linear: Easing = LinearEasing
-
-    /** Rotasi artwork sekarang playing (derajat per detik). */
-    const val ArtworkDegreesPerSecond = 12f
 }
 
-/** True saat pengguna mematikan animasi di sistem (Animator duration scale = 0). */
+/** True saat pengguna mematikan animasi di pengaturan sistem. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
-/** Faktor durasi (1 = normal, <1 = dipercepat/dimatikan). */
+/** Faktor durasi (1 = normal, 0 = animasi mati). */
 val LocalMotionScale = compositionLocalOf { 1f }
 
-fun readReduceMotion(): Boolean {
+private fun readAnimatorScale(context: Context): Float {
     return try {
         Settings.Global.getFloat(
-            android.content.ContextWrapper(null as android.content.Context?).baseContext?.contentResolver
-                ?: return false,
+            context.contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
             1f
-        ) == 0f
+        )
     } catch (_: Throwable) {
-        false
+        1f
     }
-}
-
-/** Durasi efektif setelah memperhitungkan reduce motion. */
-fun motionDuration(baseMs: Int, reduceMotion: Boolean, scale: Float = 1f): Int {
-    if (reduceMotion) return 0
-    return (baseMs * scale).toInt().coerceAtLeast(0)
 }
 
 @Composable
 fun ProvideMotionPreferences(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val reduce = remember {
-        try {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        } catch (_: Throwable) {
-            false
-        }
-    }
+    val scale = remember(context) { readAnimatorScale(context) }
+    val reduce = scale == 0f
     CompositionLocalProvider(
         LocalReduceMotion provides reduce,
         LocalMotionScale provides if (reduce) 0f else 1f,
@@ -85,16 +74,23 @@ fun ProvideMotionPreferences(content: @Composable () -> Unit) {
     )
 }
 
+/** Durasi efektif (ms) yang menghormati reduce motion. */
+@Composable
+fun motionMs(baseMs: Int): Int {
+    if (LocalReduceMotion.current) return 0
+    return baseMs
+}
+
 /**
- * Nilai 0..1 yang berdenyut pelan (napas) untuk glow state aktif.
- * Mengembalikan 0.5 konstan saat reduce motion agar tetap statis.
+ * Denyut pelan 0..1 untuk glow state aktif. Mengembalikan State agar bisa
+ * dibaca di lambda draw/graphicsLayer tanpa memicu recomposition.
  */
 @Composable
-fun rememberPulse(periodMs: Int = 2600): Float {
+fun rememberPulseState(enabled: Boolean = true, periodMs: Int = 2800): State<Float> {
     val reduce = LocalReduceMotion.current
-    if (reduce) return 0.5f
+    if (!enabled || reduce) return remember { mutableFloatStateOf(0.5f) }
     val transition = rememberInfiniteTransition(label = "pulse")
-    val value by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -103,29 +99,66 @@ fun rememberPulse(periodMs: Int = 2600): Float {
         ),
         label = "pulseValue"
     )
-    return value
 }
 
 /**
- * Rotasi kontinu 0..360 untuk artwork. Berhenti (nilai ditahan) saat tidak playing
- * atau saat reduce motion aktif.
+ * Sudut rotasi artwork (0..360). Berputar hanya saat playing dan tidak reduce
+ * motion; saat pause nilai terakhir ditahan. Dibaca di graphicsLayer agar
+ * tidak ada recomposition per frame.
  */
 @Composable
-fun rememberRotation(isPlaying: Boolean): Float {
+fun rememberSpinState(
+    isPlaying: Boolean,
+    degreesPerSecond: Float = HiMotion.ArtworkDegreesPerSecond
+): State<Float> {
     val reduce = LocalReduceMotion.current
-    if (reduce) return 0f
-    val transition = rememberInfiniteTransition(label = "artworkRotation")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = (360f / HiMotion.ArtworkDegreesPerSecond * 1000f).toInt(),
-                easing = LinearEasing
-            ),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "artworkAngle"
-    )
+    val angle = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying, reduce) {
+        if (!isPlaying || reduce) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                val dt = (now - last) / 1_000_000_000f
+                last = now
+                angle.floatValue = (angle.floatValue + degreesPerSecond * dt) % 360f
+            }
+        }
+    }
     return angle
+}
+
+/**
+ * Skala tekan (0.94 saat ditekan). Dipakai bersama Modifier.pressScale.
+ */
+@Composable
+fun rememberPressScale(
+    pressed: Boolean,
+    pressedScale: Float = 0.94f
+): State<Float> {
+    val reduce = LocalReduceMotion.current
+    return androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed && !reduce) pressedScale else 1f,
+        animationSpec = tween(durationMillis = HiMotion.Fast, easing = HiMotion.EaseOut),
+        label = "pressScale"
+    )
+}
+
+/**
+ * Progres masuk bertahap (fade + slide) untuk item daftar. Index dibatasi
+ * agar item ke-100 tidak menunggu lama.
+ */
+@Composable
+fun rememberEnterProgress(index: Int): State<Float> {
+    val reduce = LocalReduceMotion.current
+    val anim = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (reduce) {
+            anim.snapTo(1f)
+            return@LaunchedEffect
+        }
+        val wait = index.coerceIn(0, HiMotion.MaxStaggerIndex) * HiMotion.Stagger
+        if (wait > 0) delay(wait.toLong())
+        anim.animateTo(1f, tween(durationMillis = HiMotion.Normal, easing = HiMotion.EaseOut))
+    }
+    return anim.asState()
 }
