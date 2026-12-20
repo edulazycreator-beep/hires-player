@@ -171,10 +171,7 @@ fun LibraryScreen(
                 )
             }
 
-            else -> itemsIndexed(
-                items = tracks,
-                key = { _, track -> track.id }
-            ) { index, track ->
+            else -> itemsIndexed(tracks) { index, track ->
                 TrackRow(
                     track = track,
                     isCurrent = track.uri == currentUri,
@@ -295,10 +292,7 @@ fun QueueScreen(
                 )
             }
         } else {
-            itemsIndexed(
-                items = queue,
-                key = { _, track -> track.id }
-            ) { index, track ->
+            itemsIndexed(queue) { index, track ->
                 QueueRow(
                     position = index + 1,
                     track = track,
