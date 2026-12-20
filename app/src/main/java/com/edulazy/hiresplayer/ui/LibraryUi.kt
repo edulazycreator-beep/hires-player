@@ -36,9 +36,13 @@ import com.edulazy.hiresplayer.ui.components.HiEmptyState
 import com.edulazy.hiresplayer.ui.components.HiErrorState
 import com.edulazy.hiresplayer.ui.components.HiIconButton
 import com.edulazy.hiresplayer.ui.components.HiSearchField
+import androidx.compose.ui.graphics.Color
 import com.edulazy.hiresplayer.ui.theme.HiColors
 import com.edulazy.hiresplayer.ui.theme.HiDims
+import com.edulazy.hiresplayer.ui.theme.HiGradients
 import com.edulazy.hiresplayer.ui.theme.HiType
+import com.edulazy.hiresplayer.ui.theme.enterStagger
+import com.edulazy.hiresplayer.ui.theme.rememberEnterProgress
 
 @Composable
 fun LibraryScreen(
@@ -64,7 +68,7 @@ fun LibraryScreen(
             start = HiDims.ScreenPadding,
             end = HiDims.ScreenPadding,
             top = HiDims.ScreenPadding,
-            bottom = 16.dp
+            bottom = 28.dp
         )
     ) {
         item {
@@ -176,6 +180,7 @@ fun LibraryScreen(
                     track = track,
                     isCurrent = track.uri == currentUri,
                     isPlaying = isPlaying,
+                    index = index,
                     onClick = { onPick(index) }
                 )
             }
@@ -188,17 +193,37 @@ private fun TrackRow(
     track: Track,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    index: Int,
     onClick: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val enter = rememberEnterProgress(index)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .enterStagger(enter, offsetY = 16.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (isCurrent) HiColors.Accent.copy(alpha = 0.10f) else Color.Transparent
+                )
                 .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
+                .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(HiGradients.Accent)
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -280,7 +305,7 @@ fun QueueScreen(
             start = HiDims.ScreenPadding,
             end = HiDims.ScreenPadding,
             top = HiDims.ScreenPadding,
-            bottom = 16.dp
+            bottom = 28.dp
         )
     ) {
         if (queue.isEmpty()) {
@@ -298,6 +323,7 @@ fun QueueScreen(
                     track = track,
                     isCurrent = track.uri == currentUri,
                     isPlaying = isPlaying,
+                    index = index,
                     onClick = { onPick(index) }
                 )
             }
@@ -311,15 +337,25 @@ private fun QueueRow(
     track: Track,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    index: Int,
     onClick: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val enter = rememberEnterProgress(index)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .enterStagger(enter, offsetY = 16.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (isCurrent) HiColors.Accent.copy(alpha = 0.10f) else Color.Transparent
+                )
                 .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
+                .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
