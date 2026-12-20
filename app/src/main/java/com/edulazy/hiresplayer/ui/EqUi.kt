@@ -188,12 +188,11 @@ fun EqScreen(onBack: () -> Unit) {
                 color = HiColors.TextSecondary
             )
         }
-        Slider(
-            value = sliderValue(preamp, "preamp"),
-            onValueChange = { EqState.preampDb.value = it },
+        BandSlider(
+            value = preamp,
             valueRange = -12f..12f,
-            steps = 0,
             colors = sliderColors,
+            onValueChange = { EqState.preampDb.value = it },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -211,14 +210,13 @@ fun EqScreen(onBack: () -> Unit) {
                     color = HiColors.TextSecondary,
                     modifier = Modifier.width(56.dp)
                 )
-                Slider(
+                BandSlider(
                     value = value,
+                    valueRange = -12f..12f,
+                    colors = sliderColors,
                     onValueChange = { v ->
                         EqState.bandsDb.value = bands.toMutableList().also { it[index] = v }
                     },
-                    valueRange = -12f..12f,
-                    steps = 0,
-                    colors = sliderColors,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
