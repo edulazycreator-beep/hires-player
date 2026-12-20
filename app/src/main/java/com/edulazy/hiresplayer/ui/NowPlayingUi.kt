@@ -1,5 +1,24 @@
 package com.edulazy.hiresplayer.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.border
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import com.edulazy.hiresplayer.ui.theme.GlowHalo
+import com.edulazy.hiresplayer.ui.theme.HiGradients
+import com.edulazy.hiresplayer.ui.theme.HiMotion
+import com.edulazy.hiresplayer.ui.theme.LocalReduceMotion
+import com.edulazy.hiresplayer.ui.theme.PressableBox
+import com.edulazy.hiresplayer.ui.theme.motionMs
+import com.edulazy.hiresplayer.ui.theme.rememberSpinState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,10 +91,24 @@ fun NowPlayingScreen(
     onSleepSelect: (Int?) -> Unit
 ) {
     var showTimerMenu by remember { mutableStateOf(false) }
+    val reduceMotion = LocalReduceMotion.current
+    val enterProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduceMotion) {
+            enterProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(motionMs(HiMotion.Normal), easing = HiMotion.EaseOut)
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                alpha = enterProgress.value
+                translationY = (1f - enterProgress.value) * 48f
+            }
             .background(HiColors.Background)
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -146,36 +179,98 @@ fun NowPlayingScreen(
 
         Spacer(Modifier.height(HiDims.SectionGap))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(HiDims.CardRadius))
-                .background(
-                    Brush.linearGradient(listOf(HiColors.Surface, HiColors.Background))
-                ),
-            contentAlignment = Alignment.Center
+        val spinState = rememberSpinState(isPlaying = isPlaying)
+        val artworkVisible = remember {
+            MutableTransitionState(false).apply { targetState = true }
+        }
+
+        AnimatedVisibility(
+            visibleState = artworkVisible,
+            enter = fadeIn(tween(motionMs(HiMotion.Normal), easing = HiMotion.EaseOut)) +
+                slideInVertically(
+                    animationSpec = tween(motionMs(HiMotion.Normal), easing = HiMotion.EaseOut),
+                    initialOffsetY = { it / 8 }
+                )
         ) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = HiColors.Line,
-                modifier = Modifier.size(96.dp)
-            )
-            if (track?.isHiRes() == true) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(HiDims.CardRadius))
+                    .background(
+                        Brush.linearGradient(listOf(HiColors.Surface, HiColors.Background))
+                    )
+                    .clipToBounds(),
+                contentAlignment = Alignment.Center
+            ) {
+                // Backdrop: orb gradien 200dp di-blur lalu diperbesar (jauh lebih murah dari blur layar penuh)
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(HiDims.Grid)
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(HiColors.Accent)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .size(200.dp)
+                        .blur(40.dp)
+                        .graphicsLayer {
+                            scaleX = 2.4f
+                            scaleY = 2.4f
+                            alpha = if (isPlaying) 0.50f else 0.28f
+                        }
+                        .background(
+                            Brush.radialGradient(
+                                listOf(HiColors.AccentMid, HiColors.AccentEnd, HiColors.Background)
+                            )
+                        )
+                )
+
+                // Artwork utama: piringan berputar, berhenti saat jeda
+                GlowHalo(
+                    color = HiColors.Accent,
+                    modifier = Modifier.size(272.dp),
+                    alpha = if (isPlaying) 0.30f else 0.14f,
+                    pulse = isPlaying
                 ) {
-                    Text(
-                        text = "HI-RES",
-                        style = HiType.Label,
-                        color = HiColors.OnPrimary
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(224.dp)
+                            .graphicsLayer { rotationZ = spinState.value }
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(HiColors.SurfaceHigh, HiColors.Surface)
+                                )
+                            )
+                            .border(1.dp, HiColors.Line, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = HiColors.TextSecondary,
+                            modifier = Modifier.size(96.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(HiColors.Background)
+                                .border(1.dp, HiColors.Line, CircleShape)
+                        )
+                    }
+                }
+
+                if (track?.isHiRes() == true) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(HiDims.Grid)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(HiGradients.Accent)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "HI-RES",
+                            style = HiType.Label,
+                            color = HiColors.OnPrimary
+                        )
+                    }
                 }
             }
         }
@@ -243,9 +338,9 @@ fun NowPlayingScreen(
             valueRange = 0f..safeDurationFloat,
             colors = SliderDefaults.colors(
                 thumbColor = HiColors.TextPrimary,
-                activeTrackColor = HiColors.Accent,
+                activeTrackColor = HiColors.AccentMid,
                 inactiveTrackColor = HiColors.Line,
-                activeTickColor = HiColors.Accent,
+                activeTickColor = HiColors.AccentEnd,
                 inactiveTickColor = HiColors.Line
             ),
             modifier = Modifier.fillMaxWidth()
@@ -296,20 +391,27 @@ fun NowPlayingScreen(
                     modifier = Modifier.size(32.dp)
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(HiDims.PlayButton)
-                    .clip(CircleShape)
-                    .background(HiColors.Primary)
-                    .clickable(onClick = onTogglePlay),
-                contentAlignment = Alignment.Center
+            GlowHalo(
+                color = HiColors.Accent,
+                modifier = Modifier.size(HiDims.PlayButton + 28.dp),
+                alpha = if (isPlaying) 0.45f else 0.25f,
+                pulse = isPlaying
             ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "Jeda" else "Putar",
-                    tint = HiColors.OnPrimary,
-                    modifier = Modifier.size(32.dp)
-                )
+                PressableBox(
+                    onClick = onTogglePlay,
+                    modifier = Modifier.size(HiDims.PlayButton),
+                    shape = CircleShape,
+                    brush = HiGradients.Accent,
+                    glowColor = HiColors.Accent,
+                    pressedScale = 0.92f
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isPlaying) "Jeda" else "Putar",
+                        tint = HiColors.OnPrimary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
             IconButton(
                 onClick = onNext,
