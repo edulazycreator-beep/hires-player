@@ -1,5 +1,12 @@
 package com.edulazy.hiresplayer.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import com.edulazy.hiresplayer.ui.theme.HiGradients
+import com.edulazy.hiresplayer.ui.theme.HiMotion
+import com.edulazy.hiresplayer.ui.theme.PressableBox
+import com.edulazy.hiresplayer.ui.theme.motionMs
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +59,7 @@ fun HiCard(
     val shape = RoundedCornerShape(HiDims.CardRadius)
     val base = modifier
         .clip(shape)
-        .background(HiColors.Surface, shape)
+        .background(HiGradients.SurfaceFade, shape)
         .border(1.dp, HiColors.Line, shape)
     val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Column(
@@ -68,25 +75,42 @@ fun HiButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    Box(
-        modifier = modifier
-            .heightIn(min = HiDims.Touch)
-            .clip(PillShape)
-            .background(
-                if (enabled) HiColors.Primary else HiColors.Primary.copy(alpha = 0.35f),
-                PillShape
+    if (enabled) {
+        PressableBox(
+            onClick = onClick,
+            modifier = modifier.heightIn(min = HiDims.Touch),
+            shape = PillShape,
+            brush = HiGradients.AccentHorizontal,
+            glowColor = HiColors.Accent,
+            pressedScale = 0.95f,
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                style = HiType.Label,
+                color = HiColors.OnPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 24.dp)
             )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = HiType.Label,
-            color = if (enabled) HiColors.OnPrimary else HiColors.OnPrimary.copy(alpha = 0.6f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .heightIn(min = HiDims.Touch)
+                .clip(PillShape)
+                .background(HiColors.Primary.copy(alpha = 0.35f), PillShape)
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                style = HiType.Label,
+                color = HiColors.OnPrimary.copy(alpha = 0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -126,11 +150,14 @@ fun HiIconButton(
     size: Dp = HiDims.Touch,
     iconSize: Dp = 24.dp
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
+    PressableBox(
+        onClick = onClick,
+        modifier = modifier.size(size),
+        shape = CircleShape,
+        brush = null,
+        solidColor = null,
+        glowColor = null,
+        pressedScale = 0.90f,
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -328,16 +355,25 @@ fun MiniPlayer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(
+            durationMillis = motionMs(HiMotion.Normal),
+            easing = HiMotion.EaseOut
+        ),
+        label = "miniProgress"
+    )
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(HiColors.Surface)
+            .background(HiGradients.SurfaceFade)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(HiColors.Line)
+                .background(HiGradients.AccentHorizontal)
         )
         Row(
             modifier = Modifier
@@ -377,9 +413,9 @@ fun MiniPlayer(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(fraction = progress.coerceIn(0f, 1f))
+                    .fillMaxWidth(fraction = animatedProgress)
                     .height(2.dp)
-                    .background(HiColors.Accent)
+                    .background(HiGradients.AccentHorizontal)
             )
         }
     }
@@ -392,14 +428,14 @@ fun HiChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .heightIn(min = HiDims.Touch)
-            .clip(PillShape)
-            .background(if (selected) HiColors.Primary else HiColors.Background, PillShape)
-            .border(1.dp, if (selected) HiColors.Primary else HiColors.Line, PillShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    PressableBox(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = HiDims.Touch),
+        shape = PillShape,
+        brush = if (selected) HiGradients.AccentHorizontal else null,
+        solidColor = if (selected) null else HiColors.Background,
+        glowColor = if (selected) HiColors.Accent else HiColors.Line,
+        pressedScale = 0.95f,
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -407,7 +443,8 @@ fun HiChip(
             style = HiType.Label,
             color = if (selected) HiColors.OnPrimary else HiColors.TextSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
     }
 }
