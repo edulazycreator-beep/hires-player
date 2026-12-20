@@ -2,6 +2,7 @@ package com.edulazy.hiresplayer.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import com.edulazy.hiresplayer.ui.theme.HiGradients
 import com.edulazy.hiresplayer.ui.theme.HiMotion
 import com.edulazy.hiresplayer.ui.theme.PressableBox
