@@ -26,6 +26,7 @@ object EqState {
 
 /**
  * 10-band peaking EQ (biquad RBJ) + preamp, berjalan di pipeline PCM Media3.
+ * Media3 1.4.1 memakai AudioProcessor.queueInput(ByteBuffer) (bukan queueInputBuffer).
  * Mendukung PCM float (24/32-bit hi-res di-decode sebagai float) dan PCM 16-bit.
  * Kanal > 2 atau encoding lain dilewatkan apa adanya (bypass).
  */
@@ -110,17 +111,13 @@ class HiResEqProcessor : BaseAudioProcessor() {
         bypass = !EqState.enabled.value || flat
     }
 
-    override fun queueInputBuffer(
-        inputBuffer: ByteBuffer,
-        presentationTimeUs: Long,
-        encodedAccessUnitCount: Int
-    ): Boolean {
+    override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (bypass || channels <= 0 || channels > 2 || sampleRate <= 0) {
             val out = replaceOutputBuffer(remaining)
             out.put(inputBuffer)
             out.flip()
-            return true
+            return
         }
 
         inputBuffer.order(ByteOrder.nativeOrder())
@@ -133,7 +130,6 @@ class HiResEqProcessor : BaseAudioProcessor() {
                 out.flip()
             }
         }
-        return true
     }
 
     private fun processFloat(inputBuffer: ByteBuffer, remaining: Int) {
