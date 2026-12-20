@@ -144,6 +144,80 @@ fun NowPlayingScreen(
             )
         }
 
-        // __PART2__
+        Spacer(Modifier.height(HiDims.SectionGap))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(HiDims.CardRadius))
+                .background(
+                    Brush.linearGradient(listOf(HiColors.Surface, HiColors.Background))
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = HiColors.Line,
+                modifier = Modifier.size(96.dp)
+            )
+            if (track?.isHiRes() == true) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(HiDims.Grid)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(HiColors.Accent)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "HI-RES",
+                        style = HiType.Label,
+                        color = HiColors.OnPrimary
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(HiDims.SectionGap))
+
+        Text(
+            text = track?.title ?: "Tidak ada lagu",
+            style = HiType.Headline,
+            color = HiColors.TextPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "${track?.artist ?: "-"} \u2022 ${track?.album ?: "-"}",
+            style = HiType.Small,
+            color = HiColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        Spacer(Modifier.height(HiDims.CardGap))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val chips = buildList {
+                track?.resolutionLabel()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+                track?.bitDepth?.let { add("$it-bit") }
+                track?.sampleRate?.let { add("${it / 1000} kHz") }
+                track?.format?.takeIf { it.isNotEmpty() }?.let { add(it) }
+                track?.bitrateKbps()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+                track?.channels?.let { add("$it ch") }
+            }
+            chips.forEach { label -> InfoChip(label) }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        // __PART3__
     }
 }
