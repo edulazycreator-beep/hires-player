@@ -1,5 +1,6 @@
 package com.edulazy.hiresplayer.ui
 
+import android.os.SystemClock
 import com.edulazy.hiresplayer.playback.PlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -7,10 +8,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Timer tidur sederhana: hitung mundur per detik lalu hentikan pemutaran.
+ * Timer tidur berbasis deadline [SystemClock.elapsedRealtime]. Sisa waktu dihitung
+ * ulang dari deadline setiap tick sehingga tidak drift oleh jitter delay().
  */
 object SleepTimer {
 
@@ -23,14 +26,21 @@ object SleepTimer {
 
     fun start(minutes: Int) {
         job?.cancel()
-        var remaining = minutes * 60
-        _remainingSec.value = if (remaining > 0) remaining else null
+        val totalMs = minutes * 60_000L
+        if (totalMs <= 0L) {
+            cancel()
+            return
+        }
+        val deadline = SystemClock.elapsedRealtime() + totalMs
+        _remainingSec.value = ((totalMs + 999L) / 1000L).toInt()
         job = scope.launch {
-            while (remaining > 0) {
-                delay(1000)
-                remaining -= 1
-                _remainingSec.value = if (remaining > 0) remaining else null
+            while (isActive) {
+                val leftMs = deadline - SystemClock.elapsedRealtime()
+                if (leftMs <= 0L) break
+                _remainingSec.value = ((leftMs + 999L) / 1000L).toInt()
+                delay(leftMs.coerceAtMost(1000L))
             }
+            // Deadline lewat: hentikan pemutaran tepat pada saat itu.
             if (PlayerController.isPlaying.value) PlayerController.togglePlay()
             _remainingSec.value = null
             job = null
