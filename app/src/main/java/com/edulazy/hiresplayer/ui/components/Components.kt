@@ -70,7 +70,7 @@ fun HiButton(
 ) {
     Box(
         modifier = modifier
-            .defaultMinSizeHeight()
+            .heightIn(min = HiDims.Touch)
             .clip(PillShape)
             .background(
                 if (enabled) HiColors.Primary else HiColors.Primary.copy(alpha = 0.35f),
