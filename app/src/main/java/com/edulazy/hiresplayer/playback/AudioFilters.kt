@@ -47,6 +47,12 @@ class HiResEqProcessor : BaseAudioProcessor() {
     private var preampLin = 1f
     private var bypass = true
 
+    // Snapshot EqState terakhir yang dipakai; koefisien dihitung ulang bila berubah
+    // sehingga tidak ada nilai EQ yang "ter-cache" di processor.
+    private var lastBands: List<Float> = emptyList()
+    private var lastPreamp = Float.NaN
+    private var lastEnabled = true
+
     /** state[kanal][band] = floatArrayOf(x1, x2, y1, y2). */
     private var state: Array<Array<FloatArray>> = emptyArray()
 
@@ -80,7 +86,8 @@ class HiResEqProcessor : BaseAudioProcessor() {
         val fs = sampleRate.toFloat()
         val gains = EqState.bandsDb.value
         val preamp = EqState.preampDb.value
-        preampLin = 10f.pow(preamp / 20f)
+        // Headroom tetap -6 dB (0.5x) sebelum EQ supaya boost tidak clipping.
+        preampLin = 10f.pow(preamp / 20f) * HEADROOM
         var flat = preamp == 0f
 
         for (i in 0 until BANDS) {
@@ -113,6 +120,17 @@ class HiResEqProcessor : BaseAudioProcessor() {
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
+        // Ambil snapshot state EQ tiap buffer; EqState.* adalah MutableStateFlow
+        // (value-nya volatile), jadi perubahan slider selalu terbaca di sini.
+        val bandsNow = EqState.bandsDb.value
+        val preampNow = EqState.preampDb.value
+        val enabledNow = EqState.enabled.value
+        if (bandsNow != lastBands || preampNow != lastPreamp || enabledNow != lastEnabled) {
+            lastBands = bandsNow.toList()
+            lastPreamp = preampNow
+            lastEnabled = enabledNow
+            if (sampleRate > 0) computeCoefficients()
+        }
         if (bypass || channels <= 0 || channels > 2 || sampleRate <= 0) {
             val out = replaceOutputBuffer(remaining)
             out.put(inputBuffer)
@@ -192,6 +210,8 @@ class HiResEqProcessor : BaseAudioProcessor() {
 
     companion object {
         const val BANDS = 10
+        /** Headroom tetap -6 dB sebelum EQ agar boost tidak clipping. */
+        private const val HEADROOM = 0.5f
         private const val EQ_Q = 1.2f
         private val BAND_FREQS = floatArrayOf(
             31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f
