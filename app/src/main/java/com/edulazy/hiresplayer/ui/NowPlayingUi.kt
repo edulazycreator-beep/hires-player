@@ -218,6 +218,165 @@ fun NowPlayingScreen(
 
         Spacer(Modifier.weight(1f))
 
-        // __PART3__
+        fun fmt(ms: Long): String {
+            if (ms <= 0L) return "0:00"
+            val totalSec = ms / 1000L
+            val jam = totalSec / 3600L
+            val menit = (totalSec % 3600L) / 60L
+            val detik = totalSec % 60L
+            val ss = if (detik < 10L) "0$detik" else "$detik"
+            return if (jam > 0L) {
+                val mm = if (menit < 10L) "0$menit" else "$menit"
+                "$jam:$mm:$ss"
+            } else {
+                "$menit:$ss"
+            }
+        }
+
+        val safeDuration = maxOf(durationMs, 1L)
+        val safeDurationFloat = safeDuration.toFloat()
+
+        Slider(
+            value = positionMs.toFloat().coerceIn(0f, safeDurationFloat),
+            onValueChange = { onSeek(it.toLong()) },
+            onValueChangeFinished = {},
+            valueRange = 0f..safeDurationFloat,
+            colors = SliderDefaults.colors(
+                thumbColor = HiColors.TextPrimary,
+                activeTrackColor = HiColors.Accent,
+                inactiveTrackColor = HiColors.Line,
+                activeTickColor = HiColors.Accent,
+                inactiveTickColor = HiColors.Line
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = fmt(positionMs),
+                style = HiType.Small,
+                color = HiColors.TextSecondary
+            )
+            Text(
+                text = fmt(durationMs),
+                style = HiType.Small,
+                color = HiColors.TextSecondary
+            )
+        }
+
+        Spacer(Modifier.height(HiDims.SectionGap))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onShuffleToggle,
+                modifier = Modifier.size(HiDims.Touch)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Shuffle,
+                    contentDescription = "Acak",
+                    tint = if (shuffle) HiColors.Accent else HiColors.TextSecondary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            IconButton(
+                onClick = onPrevious,
+                modifier = Modifier.size(HiDims.Touch)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipPrevious,
+                    contentDescription = "Sebelumnya",
+                    tint = HiColors.TextPrimary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(HiDims.PlayButton)
+                    .clip(CircleShape)
+                    .background(HiColors.Primary)
+                    .clickable(onClick = onTogglePlay),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) "Jeda" else "Putar",
+                    tint = HiColors.OnPrimary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            IconButton(
+                onClick = onNext,
+                modifier = Modifier.size(HiDims.Touch)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipNext,
+                    contentDescription = "Berikutnya",
+                    tint = HiColors.TextPrimary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            IconButton(
+                onClick = onRepeatToggle,
+                modifier = Modifier.size(HiDims.Touch)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Repeat,
+                    contentDescription = "Ulangi",
+                    tint = if (repeat) HiColors.Accent else HiColors.TextSecondary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun InfoChip(text: String) {
+    val shape = RoundedCornerShape(HiDims.FieldRadius)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(HiColors.Surface)
+            .border(1.dp, HiColors.Line, shape)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = text,
+            style = HiType.Label,
+            color = HiColors.TextSecondary
+        )
+    }
+}
+
+@Composable
+private fun MenuChip(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(HiColors.Surface)
+            .border(1.dp, HiColors.Line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = text,
+            style = HiType.Label,
+            color = HiColors.TextPrimary
+        )
+    }
+}
+
+private fun sleepLabel(sec: Int): String {
+    val menit = sec / 60
+    val detik = sec % 60
+    val ss = if (detik < 10) "0$detik" else "$detik"
+    return "$menit:$ss"
 }
