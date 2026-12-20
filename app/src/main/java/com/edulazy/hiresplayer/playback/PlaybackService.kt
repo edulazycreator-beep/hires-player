@@ -88,6 +88,9 @@ object PlayerController {
     private var pendingIndex = 0
     private val tracks = LinkedHashMap<String, Track>()
 
+    /** Batas ukuran cache id->Track (mencegah map tumbuh tanpa batas). */
+    private const val MAX_TRACK_CACHE = 500
+
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying
     private val _currentTrack = MutableStateFlow<Track?>(null)
@@ -165,10 +168,30 @@ object PlayerController {
         }, ContextCompat.getMainExecutor(ctx))
     }
 
+    /** Fallback agar indeks queue tetap 1:1 walau track belum terdaftar di map. */
+    private fun placeholderTrack(item: MediaItem): Track {
+        val md = item.mediaMetadata
+        val id = item.mediaId
+        return Track(
+            id = id.hashCode().toLong(),
+            uri = id,
+            title = md.title?.toString() ?: "Tanpa judul",
+            artist = md.artist?.toString() ?: "",
+            album = md.albumTitle?.toString() ?: "",
+            durationMs = 0L
+        )
+    }
+
     private fun syncState(c: MediaController) {
-        val list = (0 until c.mediaItemCount).mapNotNull { tracks[c.getMediaItemAt(it).mediaId] }
+        // Petakan 1:1 dengan timeline player: indeks queue UI == indeks MediaItem.
+        val count = c.mediaItemCount
+        val list = ArrayList<Track>(count)
+        for (i in 0 until count) {
+            val item = c.getMediaItemAt(i)
+            list.add(tracks[item.mediaId] ?: placeholderTrack(item))
+        }
         _queue.value = list
-        _currentTrack.value = c.currentMediaItem?.let { tracks[it.mediaId] }
+        _currentTrack.value = c.currentMediaItem?.let { tracks[it.mediaId] ?: placeholderTrack(it) }
         _durationMs.value = c.duration.coerceAtLeast(0L)
         _isPlaying.value = c.isPlaying
         _shuffle.value = c.shuffleModeEnabled
@@ -186,9 +209,14 @@ object PlayerController {
             _currentTrack.value = list[idx]
             return
         }
-        list.forEach { tracks[it.uri] = it }
+        // Map id->Track diganti penuh tiap queue baru (bukan menumpuk) dan dibatasi
+        // MAX_TRACK_CACHE entri supaya entri track lama tidak bocor.
+        tracks.clear()
+        val from = (list.size - MAX_TRACK_CACHE).coerceAtLeast(0)
+        for (i in from until list.size) tracks[list[i].uri] = list[i]
         _queue.value = list
         _currentTrack.value = list[idx]
+        // Satu MediaItem untuk SETIAP track (urutan & jumlah sama dengan list UI).
         c.setMediaItems(list.map { mediaItem(it) }, idx, 0L)
         c.prepare()
         c.play()
@@ -199,10 +227,17 @@ object PlayerController {
         val c = controller ?: return
         if (c.isPlaying) {
             c.pause()
-        } else {
-            if (c.playbackState == Player.STATE_IDLE) c.prepare()
-            c.play()
+            return
         }
+        // STATE_ENDED (repeat OFF, track terakhir habis): play() saja tidak berefek,
+        // jadi mulai ulang dari item pertama lalu prepare() + play().
+        if (c.playbackState == Player.STATE_ENDED && c.mediaItemCount > 0) {
+            c.seekTo(0, 0L)
+            c.prepare()
+        } else if (c.playbackState == Player.STATE_IDLE) {
+            c.prepare()
+        }
+        c.play()
     }
 
     fun next() {
@@ -288,15 +323,17 @@ object PlayerController {
                 EqState.preampDb,
                 EqState.bandsDb
             ) { enabled, preamp, bands -> Triple(enabled, preamp, bands) }
-                .debounce(400)
+                .debounce(250)
                 .collect {
                     if (first) {
                         first = false
                         return@collect
                     }
-                    // Seek kecil memaksa pipeline audio flush sehingga EQ baru terdengar.
+                    // Seek di posisi yang sama memaksa audio sink flush sehingga
+                    // koefisien EQ baru langsung terdengar tanpa memindah posisi.
                     val c = controller ?: return@collect
-                    c.seekTo(c.currentPosition.coerceAtLeast(0L))
+                    val pos = c.currentPosition.coerceAtLeast(0L)
+                    c.seekTo(pos)
                 }
         }
     }
