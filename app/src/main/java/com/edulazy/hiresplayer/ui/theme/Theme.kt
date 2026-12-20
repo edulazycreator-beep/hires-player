@@ -28,4 +28,5 @@ fun HiTheme(content: @Composable () -> Unit) {
         shapes = HiShapes,
         content = content
     )
+    }
 }
